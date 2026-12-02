@@ -605,7 +605,15 @@ private fun LyricsApp(
         // Smoother motion asks for the top rate outright: left to the system, Samsung's adaptive
         // mode drops back to 60 Hz a moment after the last touch, animation or not.
         window?.let { setPreferredRefreshRate(it, if (highRefreshRate) Float.MAX_VALUE else 60f) }
-        onDispose { window?.let { setPreferredRefreshRate(it, null) } }
+        // Android 15+ also lowers the rate on its own to save power, going by what each view
+        // draws: a playing Canvas reads as video and brings the lyrics down with it.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            window?.isFrameRatePowerSavingsBalanced = !highRefreshRate
+        }
+        onDispose {
+            window?.let { setPreferredRefreshRate(it, null) }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) window?.isFrameRatePowerSavingsBalanced = true
+        }
     }
     // The big cover: the button (or a tap on the cover) asks for it; the setting brings it up on
     // its own while a song has no lyrics, until it's put away for that song. Errors stay in view.
