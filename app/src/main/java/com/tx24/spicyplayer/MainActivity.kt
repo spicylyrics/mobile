@@ -602,7 +602,9 @@ private fun LyricsApp(
     val highRefreshRate = settings.highRefreshRate
     DisposableEffect(activity, highRefreshRate) {
         val window = activity?.window
-        window?.let { setPreferredRefreshRate(it, if (highRefreshRate) null else 60f) }
+        // Smoother motion asks for the top rate outright: left to the system, Samsung's adaptive
+        // mode drops back to 60 Hz a moment after the last touch, animation or not.
+        window?.let { setPreferredRefreshRate(it, if (highRefreshRate) Float.MAX_VALUE else 60f) }
         onDispose { window?.let { setPreferredRefreshRate(it, null) } }
     }
     // The big cover: the button (or a tap on the cover) asks for it; the setting brings it up on
@@ -1919,15 +1921,20 @@ private fun PipLyrics(
     }
 }
 
-/** Asks for the display mode nearest [hz] at the current resolution, or the system's choice for null. */
+/**
+ * Asks for the display mode nearest [hz] at the current resolution ([Float.MAX_VALUE]: the fastest),
+ * or the system's choice for null.
+ */
 private fun setPreferredRefreshRate(window: Window, hz: Float?) {
     @Suppress("DEPRECATION")
     val display = window.windowManager.defaultDisplay
     val current = display.mode
     val modeId = hz?.let {
-        display.supportedModes
+        val modes = display.supportedModes
             .filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
-            .minByOrNull { mode -> abs(mode.refreshRate - hz) }?.modeId
+        // Measured outright: the distance to MAX_VALUE is the same float for every rate.
+        if (hz == Float.MAX_VALUE) modes.maxByOrNull { mode -> mode.refreshRate }?.modeId
+        else modes.minByOrNull { mode -> abs(mode.refreshRate - hz) }?.modeId
     } ?: 0
     if (window.attributes.preferredDisplayModeId != modeId) {
         window.attributes = window.attributes.apply { preferredDisplayModeId = modeId }
