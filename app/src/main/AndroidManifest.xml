@@ -4,7 +4,6 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- To tell "you're offline" apart from sources failing when a lookup comes back empty. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Updates: the downloaded APK goes to Android's installer, which asks the user first. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Only for an update downloaded out of view: Android holds its install prompt back until a tap. -->

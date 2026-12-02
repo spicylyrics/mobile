@@ -23,9 +23,6 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.tx24.spicyplayer.BuildConfig
-import com.tx24.spicyplayer.haptics.MusicHaptic
-import com.tx24.spicyplayer.haptics.MusicHapticScore
-import com.tx24.spicyplayer.haptics.MusicHapticsStyle
 import com.tx24.spicyplayer.lyrics.LocalLyricsStore
 import com.tx24.spicyplayer.lyrics.LyricsFolder
 import com.tx24.spicyplayer.network.data.providers.CustomLyricsSource
@@ -244,7 +241,7 @@ data class PlayerUiState(
     /** The linked lyrics folder, if any. */
     val lyricsFolder: LyricsFolder.Status? = null,
     val lyricsFolderScanning: Boolean = false,
-    /** The output delay is being found by tapping along ([TapCalibration]); the music haptics rest. */
+    /** The output delay is being found by tapping along ([TapCalibration]). */
     val calibratingDelay: Boolean = false,
     val translationPreferences: TranslationPreferences = TranslationPreferences(),
     val translationEnabled: Boolean = false,
@@ -736,8 +733,6 @@ class ExternalPlaybackViewModel(application: Application) : AndroidViewModel(app
     /** The playing song's audio analysis, for the beat-reactive background. */
     @Volatile private var audioAnalysis: AudioAnalysis? = null
     private var staticPace: Pair<AudioAnalysis, StaticPace?>? = null
-    /** The last music haptics built: from which analysis, in which style. */
-    @Volatile private var musicHaptics: Triple<AudioAnalysis, MusicHapticsStyle, List<MusicHaptic>>? = null
 
     private val controllerCallback = object : MediaController.Callback() {
         override fun onMetadataChanged(metadata: MediaMetadata?) = updateFromController(metadataChanged = true)
@@ -2227,13 +2222,6 @@ class ExternalPlaybackViewModel(application: Application) : AndroidViewModel(app
         val analysis = audioAnalysis ?: return null
         staticPace?.takeIf { it.first === analysis }?.let { return it.second }
         return StaticPace.of(analysis).also { staticPace = analysis to it }
-    }
-
-    /** The vibrations that go with the song in [style], or null when there is no analysis for it. */
-    fun musicHaptics(style: MusicHapticsStyle): List<MusicHaptic>? {
-        val analysis = audioAnalysis ?: return null
-        musicHaptics?.takeIf { it.first === analysis && it.second == style }?.let { return it.third }
-        return MusicHapticScore.build(analysis, style).also { musicHaptics = Triple(analysis, style, it) }
     }
 
     /**

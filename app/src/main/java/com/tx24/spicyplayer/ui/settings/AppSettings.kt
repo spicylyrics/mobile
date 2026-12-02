@@ -8,7 +8,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.tx24.spicyplayer.BuildConfig
 import com.tx24.spicyplayer.analytics.UsageStats
-import com.tx24.spicyplayer.haptics.MusicHapticsStyle
 import com.tx24.spicyplayer.lyrics.spicy.SyllableMerge
 import com.tx24.spicyplayer.lyrics.spicy.canvas.PinnedFooterMode
 import com.tx24.spicyplayer.ui.components.ChromeTheme
@@ -258,11 +257,6 @@ class AppSettings(private val prefs: SharedPreferences) {
     var hideControlsWhilePaused by boolean("hideControlsWhilePaused", false)
     /** Ticks and clicks on buttons, toggles, sliders and gestures (they also follow the system's touch-feedback setting). */
     var touchHaptics by boolean("touchHaptics", true)
-    /** Vibrates along with the song's beats while the lyrics are on screen. */
-    var musicHaptics by boolean("musicHaptics", false)
-    /** How strong the music haptics are, in percent of their own strength (25..400; over 100 layers heavier vibrations on). */
-    var musicHapticsStrength by int("musicHapticsStrength", 100, 25..200)
-    var musicHapticsStyle by enum("musicHapticsStyle", MusicHapticsStyle.Drums)
     /** A floating button that opens the quick settings (the song's and the output's delay). */
     var quickSettingsButton by boolean("quickSettingsButton", true)
     /**

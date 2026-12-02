@@ -5,7 +5,7 @@ import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 
 /**
- * The parts of Spotify's audio analysis the background and the music haptics follow: the track's
+ * The parts of Spotify's audio analysis the background follows: the track's
  * tempo and loudness, its sections, beats and bars, the loudness of its segments (Spotify's short
  * sound events, a note or a hit each), and its [Rhythm]: where sounds start, per frequency band.
  * Times are in seconds, loudness in dB.

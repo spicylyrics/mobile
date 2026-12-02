@@ -764,7 +764,6 @@ private fun HomeGroups(state: PlayerUiState, settings: AppSettings, updater: Upd
                 if (settings.keepScreenOn) "Stays on while playing" else "Turns off as usual",
                 if (settings.highRefreshRate) "full refresh rate" else "60 Hz",
                 "low performance".takeIf { settings.lowPerformance },
-                "haptics to the music".takeIf { settings.musicHaptics },
             ).joinToString(),
         ) { onOpen(SettingsPage.Device) }
         GroupDivider()

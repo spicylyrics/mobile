@@ -53,7 +53,6 @@ class LyricClock(nowMs: Long) {
         fun positionAt(nowMs: Long) = positionMs + ((nowMs - atMs) * speed).toLong()
     }
 
-    // Read off the main thread by the music haptics.
     @Volatile var anchor = Anchor(0L, nowMs, 0f, false)
         private set
     private var lastReport: Report? = null

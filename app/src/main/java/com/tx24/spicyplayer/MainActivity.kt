@@ -35,9 +35,7 @@ import coil.Coil
 import coil.ImageLoader
 import com.tx24.spicyplayer.network.data.counted
 import okhttp3.OkHttpClient
-import com.tx24.spicyplayer.haptics.HapticPlayer
 import com.tx24.spicyplayer.haptics.ProvideTouchHaptics
-import com.tx24.spicyplayer.haptics.playMusicHaptics
 import com.tx24.spicyplayer.ui.components.SpicyButton
 import com.tx24.spicyplayer.ui.components.SpicyButtonStyle
 import com.tx24.spicyplayer.ui.components.SpicyModal
@@ -958,30 +956,14 @@ private fun LyricsApp(
     // header for the header backgrounds, the year where it shows.
     val beatReactive = backgroundType == BackgroundType.Default && settings.beatReactiveBackground &&
         !settings.staticBackground && !lowPerformance && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-    val hapticPlayer = remember { HapticPlayer(context) }
-    val musicHapticsOn = settings.musicHaptics && hapticPlayer.canPlayMusic
     val extrasWanted = TrackExtrasWanted(
         releaseYear = settings.releaseYearPosition != ReleaseYearPosition.Off,
         artistHeader = backgroundType.usesArtistHeader,
-        beats = beatReactive || musicHapticsOn,
+        beats = beatReactive,
         staticPace = settings.staticAutoScroll == StaticAutoScroll.Basic &&
             (state.lyrics as? LyricsState.Ready)?.lyricsType == LyricsType.Static,
     )
     LaunchedEffect(extrasWanted) { viewModel.setTrackExtrasWanted(extrasWanted) }
-    // Vibrates with the beats while the song plays and the app is in front with the screen on.
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    // They rest while the delay is tapped out: tapping to them would only find their own timing.
-    LaunchedEffect(musicHapticsOn, state.isPlaying, state.calibratingDelay) {
-        if (!musicHapticsOn || !state.isPlaying || state.calibratingDelay) return@LaunchedEffect
-        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            playMusicHaptics(
-                hapticPlayer,
-                score = { viewModel.musicHaptics(settings.musicHapticsStyle) },
-                positionMs = viewModel::currentLyricPositionMs,
-                strength = { settings.musicHapticsStrength / 100f },
-            )
-        }
-    }
     LaunchedEffect(Unit) { updater.checkOnLaunch(settings.includePrereleases) }
     val update by updater.state.collectAsState()
 
