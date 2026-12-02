@@ -1363,7 +1363,7 @@ private fun LyricsApp(
                             romanizationCredit = rememberRomanizationCredit(state, romanize, settings.textCredits),
                             romanizationMode = settings.romanizationMode,
                             currentTimeMs = viewModel::currentLyricPositionMs,
-                            onSeek = viewModel::seekTo,
+                            onSeek = viewModel::seekToLyricPosition,
                             romanize = romanize,
                             isPlaying = state.isPlaying,
                             // Compact scrolling keeps the active line near the top; without the
