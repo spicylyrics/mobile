@@ -32,4 +32,26 @@ class FocusLiftTest {
         // A small window: focus 100 px down, so a 400 px line can rise only 60 px.
         assertEquals(60f, focusLift(400f, focusY = 100f, viewBottom = 900f, gap = 40f), 0.01f)
     }
+
+    @Test
+    fun `controls lift a fitting line only when its normal anchor would overlap`() {
+        val hidden = lyricsReadableBottom(1_000f, 64f, 0f, 48f, 0f)
+        val shown = lyricsReadableBottom(1_000f, 64f, 0f, 48f, 240f)
+        assertEquals(936f, hidden, 0f)
+        assertEquals(760f, shown, 0f)
+        assertEquals(150f, focusLift(300f, 600f, hidden, 40f), 0f)
+        assertEquals(180f, focusLift(300f, 600f, shown, 40f), 0f)
+        assertEquals(40f, focusLift(80f, 600f, shown, 40f), 0f)
+        assertEquals(0f, topFocusLift(300f, 420f, 64f, hidden - 40f), 0f)
+        assertEquals(0f, topFocusLift(300f, 420f, 64f, shown - 40f), 0f)
+        assertEquals(20f, topFocusLift(320f, 420f, 64f, shown - 40f), 0f)
+    }
+
+    @Test
+    fun `combined overlay clearance uses the greatest inset once`() {
+        assertEquals(762f, lyricsReadableBottom(1_000f, 64f, 190f, 48f, 200f), 0f)
+        assertEquals(730f, lyricsReadableBottom(1_000f, 64f, 190f, 48f, 270f), 0f)
+        assertEquals(936f, lyricsReadableBottom(1_000f, 64f, 4f, 48f, 0f), 0f)
+        assertEquals(0f, lyricsReadableBottom(50f, 24f, 30f, 48f, 0f), 0f)
+    }
 }

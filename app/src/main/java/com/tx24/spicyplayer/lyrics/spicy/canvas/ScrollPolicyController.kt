@@ -26,14 +26,25 @@ internal class ScrollPolicyController {
      * @param leadMs Early Scroll: the line is picked as if the song were this far ahead, so the
      * view starts moving before the line lights up. Seeks are still judged on the real time.
      */
-    fun decide(lines: List<Line>, timeMs: Long, explicitSeek: Boolean = false, leadMs: Long = 0L): ScrollDecision {
+    fun decide(
+        lines: List<Line>,
+        timeMs: Long,
+        explicitSeek: Boolean = false,
+        leadMs: Long = 0L,
+        keepSingingLine: ((Int) -> Boolean)? = null,
+    ): ScrollDecision {
         val replayToZero = initialized && timeMs <= 100L && lastTimeMs > 1_000L
         val largeSeek = initialized && abs(timeMs - lastTimeMs) > 1_000L
         val jumped = !initialized || explicitSeek || replayToZero || largeSeek
         val scrollTimeMs = timeMs + leadMs.coerceAtLeast(0L)
         // Between lines the view stays on the last target; only a jump into
         // a gap needs somewhere to land.
-        val target = selectTargetIndex(lines, scrollTimeMs)
+        val earlyTarget = selectTargetIndex(lines, scrollTimeMs)
+        // Early Scroll still prepares the next line, once the current oversized line finishes.
+        val singingTarget = if (keepSingingLine != null && scrollTimeMs > timeMs &&
+            earlyTarget != null && lines[earlyTarget].startMs > timeMs
+        ) selectTargetIndex(lines, timeMs)?.takeIf(keepSingingLine) else null
+        val target = singingTarget ?: earlyTarget
             ?: if (jumped) lastStartedIndex(lines, scrollTimeMs) else lastTargetIndex
         val motion = when {
             target == null -> ScrollMotion.NONE

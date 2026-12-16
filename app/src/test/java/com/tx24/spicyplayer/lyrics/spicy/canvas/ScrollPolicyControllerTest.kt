@@ -70,6 +70,15 @@ class ScrollPolicyControllerTest {
         assertEquals(0, policy.decide(lines, 1_200).targetIndex)
     }
 
+    @Test fun earlyScrollWaitsForTheSungTailOfAnOversizedLine() {
+        val lines = listOf(lead(1_000, 2_000), lead(2_100, 3_000))
+        val policy = ScrollPolicyController()
+        policy.decide(lines, 1_500)
+        assertEquals(0, policy.decide(lines, 1_900, leadMs = 250) { it == 0 }.targetIndex)
+        assertEquals(1, policy.decide(lines, 2_001, leadMs = 250) { it == 0 }.targetIndex)
+        assertEquals(1, ScrollPolicyController().decide(lines, 1_900, leadMs = 250).targetIndex)
+    }
+
     @Test fun aSeekIntoAGapLandsOnTheLastLineThatStarted() {
         val policy = ScrollPolicyController()
         val lines = listOf(lead(0, 1_000), lead(2_000, 3_000), lead(5_000, 6_000))

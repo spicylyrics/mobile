@@ -103,6 +103,7 @@ internal class ScrollManager(
      * @param targetY the scroll offset that centres [targetIndex].
      * @param snap jump instead of gliding (seek, first frame).
      * @param targetVisiblePx how much of the target line is on screen right now.
+     * @param withinOversizedLine the current lyric can have another scroll target before the line changes.
      */
     fun updateScroll(
         dt: Float,
@@ -111,6 +112,7 @@ internal class ScrollManager(
         targetY: Float?,
         snap: Boolean = false,
         targetVisiblePx: Float = Float.POSITIVE_INFINITY,
+        withinOversizedLine: Boolean = false,
     ) {
         val now = monotonicNowMs()
         val top = topY
@@ -141,7 +143,7 @@ internal class ScrollManager(
             return
         }
 
-        if (targetY != null && (snap || snapNext)) {
+        if (targetY != null && (snap || snapNext) && !(withinOversizedLine && isUserScrolling)) {
             y = targetY.coerceIn(bottom, top)
             takeBackControl(targetIndex, y)
             snapNext = false
@@ -164,9 +166,9 @@ internal class ScrollManager(
         if (hideLineBlur && !isUserScrolling && velocity == 0f &&
             now - lastUserMoveMs > USER_SCROLL_COOLDOWN_MS && targetVisiblePx >= MIN_VISIBLE_PX
         ) {
-            // Resume where the user left it; the next line change glides from here.
+            // An oversized line can start moving again before the next line change.
             hideLineBlur = false
-            holdUntilLineChange = true
+            holdUntilLineChange = !withinOversizedLine
             settle(y)
         }
 
@@ -175,7 +177,9 @@ internal class ScrollManager(
                 lastAutoTarget = targetIndex
                 holdUntilLineChange = false
             }
-            if (!holdUntilLineChange) y = glide(y, targetY.coerceIn(bottom, top), dt)
+            if (!holdUntilLineChange) {
+                y = glide(y, targetY.coerceIn(bottom, top), dt)
+            }
         }
 
         // Past either end: resist while dragging, spring back once released.

@@ -1382,6 +1382,7 @@ private fun LyricsApp(
                             activeLineTopPx = headerMetrics.activeLineTopPx.takeUnless { lyricsFullPage || landscape },
                             centredLiftPx = centredLiftPx,
                             noticeBottomPx = { noticeBottomPx },
+                            lyricsControlsClearancePx = { if (bottomBar && (controlsTarget || !controlsGone)) controlsClearPx else 0f },
                             viewState = lyricsViewState,
                             // Pinned credits fade out under the controls, so while those show the
                             // credits go back to the end of the lyrics.
@@ -2253,6 +2254,7 @@ private fun LyricsPanel(
     /** Whether the credits say who translated the lyrics; [romanizationCredit] is already null when they don't. */
     textCredits: Boolean = true,
     romanizationCredit: String? = null,
+    lyricsControlsClearancePx: () -> Float = { 0f },
 ) {
     // The loading skeleton: up as soon as the lookup starts, over whatever the panel
     // shows, fading in over 0.2s and out over 0.25s (ease-out).
@@ -2267,6 +2269,7 @@ private fun LyricsPanel(
             textCredits = textCredits,
             romanizationCredit = romanizationCredit,
             visible = visible,
+            lyricsControlsClearancePx = lyricsControlsClearancePx,
         )
         AnimatedVisibility(
             visible = lyrics == LyricsState.Loading,
@@ -2307,6 +2310,7 @@ private fun LyricsPanelContent(
     noticeActions: NoticeActions?,
     modifier: Modifier = Modifier,
     maskScale: Float = 1f,
+    lyricsControlsClearancePx: () -> Float,
     translation: TranslationResult? = null,
     translationMode: TranslationMode = TranslationMode.UnderLine,
     romanizationMode: RomanizationMode = RomanizationMode.Replace,
@@ -2369,6 +2373,7 @@ private fun LyricsPanelContent(
                 viewState = viewState,
                 pinnedFooter = pinnedFooter,
                 maskBottomPx = maskBottomPx,
+                controlsClearancePx = lyricsControlsClearancePx,
                 maskScale = maskScale,
                 footer = remember(lyrics, translation, textCredits, romanizationCredit) {
                     LyricsFooter(

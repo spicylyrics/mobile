@@ -32,6 +32,94 @@ class ScrollManagerTest {
         assertEquals(-300f, scroll.animScrollY, 0.01f)
     }
 
+    @Test fun pagesUseTheSameGlideAsOrdinaryLineChanges() {
+        for (smooth in listOf(false, true)) {
+            val paging = ScrollManager().apply { smoothScrolling = smooth }
+            val regular = ScrollManager().apply { smoothScrolling = smooth }
+            paging.updateScroll(1f / 60f, height, 0, -100f, withinOversizedLine = true)
+            regular.updateScroll(1f / 60f, height, 0, -100f)
+            repeat(100) {
+                paging.updateScroll(1f / 60f, height, 0, -700f, withinOversizedLine = true)
+                regular.updateScroll(1f / 60f, height, 1, -700f)
+                assertEquals(regular.animScrollY, paging.animScrollY, 0f)
+                if (it == 0) assertTrue(paging.animScrollY in -699f..-100f)
+            }
+        }
+    }
+
+    @Test fun aLaterPageRetargetsAnInFlightGlide() {
+        for (smooth in listOf(false, true)) {
+            val manager = ScrollManager().apply { smoothScrolling = smooth }
+            fun scrollTo(y: Float) = manager.updateScroll(1f / 60f, height, 0, y, withinOversizedLine = true)
+            scrollTo(-200f)
+            repeat(6) { scrollTo(-600f) }
+            val before = manager.animScrollY
+            assertTrue(before in -599f..-201f)
+            scrollTo(-950f)
+            assertTrue(manager.animScrollY in -949f..before)
+            repeat(120) { scrollTo(-950f) }
+            assertEquals(-950f, manager.animScrollY, 0.01f)
+        }
+    }
+
+    @Test fun oversizedFollowRespectsADragThenResumesInsideTheSameLine() {
+        fun follow(travel: Float, snap: Boolean = false) = scroll.updateScroll(
+            1f / 60f, height, 0, -300f - travel, snap = snap, withinOversizedLine = true,
+        )
+        follow(0f)
+        scroll.onDragStart()
+        now += 16
+        scroll.onDrag(-80f, height)
+        follow(200f, snap = true)
+        assertEquals(-380f, scroll.animScrollY, 0.01f)
+        now += 200
+        scroll.onDragEnd()
+        follow(220f)
+        assertTrue(scroll.hideLineBlur)
+        now += 800
+        repeat(100) { follow(240f) }
+        assertFalse(scroll.hideLineBlur)
+        assertEquals(-540f, scroll.animScrollY, 0.01f)
+        follow(100f, snap = true)
+        assertEquals(-400f, scroll.animScrollY, 0.01f)
+    }
+
+    @Test fun oversizedFollowIsClampedAtTheContentEnd() {
+        scroll.updateScroll(1f / 60f, height, 0, -4_980f, withinOversizedLine = true)
+        repeat(60) { scroll.updateScroll(1f / 60f, height, 0, -5_020f, withinOversizedLine = true) }
+        assertEquals(-height, scroll.animScrollY, 0.01f)
+    }
+
+    @Test fun shortSeekWithinAnOversizedLineGlidesToTheNewRow() {
+        scroll.updateScroll(1f / 60f, height, 0, -500f, withinOversizedLine = true)
+        scroll.updateScroll(1f / 60f, height, 0, -350f, withinOversizedLine = true)
+        assertTrue(scroll.animScrollY in -499f..-351f)
+        repeat(100) {
+            scroll.updateScroll(1f / 60f, height, 0, -350f, withinOversizedLine = true)
+        }
+        assertEquals(-350f, scroll.animScrollY, 0.01f)
+    }
+
+    @Test fun bloomPagesUseTheOrdinaryRippleEvenForFullHeightMoves() {
+        val tops = floatArrayOf(0f, 300f)
+        val heights = floatArrayOf(200f, 200f)
+        for (timedMs in listOf(0, 400)) {
+            val paging = RippleScroll()
+            val regular = RippleScroll()
+            paging.update(0f, 0f, 1, tops, heights, 200f, 600f, 1f / 60f, snap = true, userScrolling = false)
+            regular.update(0f, 0f, 0, tops, heights, 200f, 800f, 1f / 60f, snap = true, userScrolling = false)
+            for (frame in 0..60) {
+                val from = if (frame == 0) 0f else -500f
+                paging.update(from, -500f, 1, tops, heights, 200f, 600f, 1f / 60f,
+                    snap = false, userScrolling = false, timedMs = timedMs, pageTurn = frame == 0)
+                regular.update(from, -500f, 1, tops, heights, 200f, 800f, 1f / 60f,
+                    snap = false, userScrolling = false, timedMs = timedMs)
+                for (index in tops.indices) assertEquals(regular.offset(index), paging.offset(index), 0f)
+                if (frame == 0) assertTrue(paging.offset(1) > 0f)
+            }
+        }
+    }
+
     @Test fun aRaisedTopHoldsTheOpeningLinesHighUntilCentringNeedsAMove() {
         scroll.topY = -500f
         // Before the first line: straight to the top.

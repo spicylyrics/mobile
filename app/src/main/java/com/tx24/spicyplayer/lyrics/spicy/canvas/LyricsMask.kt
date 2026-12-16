@@ -18,3 +18,14 @@ internal fun lyricsMaskStops(heightPx: Float, density: Float): LyricsMaskStops {
         outerBottom = 1f - outerPx / heightPx,
     )
 }
+
+internal fun lyricsReadableBottom(
+    height: Float,
+    bottomFade: Float,
+    maskBottom: Float,
+    pinnedFade: Float,
+    controlsClearance: Float,
+): Float {
+    val covered = if (maskBottom > 0f) maskBottom + pinnedFade else 0f
+    return (height - maxOf(bottomFade, covered, controlsClearance)).coerceAtLeast(0f)
+}

@@ -29,10 +29,12 @@ internal class RippleScroll {
 
     /** [timedMs] above 0 moves the rows on the timed curve for that long instead of the spring. */
     fun update(from: Float, to: Float, targetIndex: Int?, tops: FloatArray, heights: FloatArray,
-        anchor: Float, viewport: Float, dt: Float, snap: Boolean, userScrolling: Boolean, timedMs: Int = 0): Boolean {
+        anchor: Float, viewport: Float, dt: Float, snap: Boolean, userScrolling: Boolean, timedMs: Int = 0,
+        pageTurn: Boolean = false): Boolean {
         val elapsed = dt.coerceIn(0f, 0.1f)
         clock += elapsed
-        if (snap || abs(to - from) > viewport * 0.7f) {
+        // A page is a deliberate viewport-sized move. Only a seek or relayout should snap it.
+        if (snap || (!pageTurn && abs(to - from) > viewport * 0.7f)) {
             clear(to)
             rows = Array(tops.size) { Row(to) }
             target = targetIndex
@@ -43,7 +45,7 @@ internal class RippleScroll {
         if (abs(to - scroll) >= 0.01f && timedMs > 0 && !userScrolling) {
             // Every row sets off from where it's drawn now; a correction of the same move only
             // moves the goal of the rows already under way.
-            val changed = targetIndex != target
+            val changed = targetIndex != target || pageTurn
             rows.forEachIndexed { i, row ->
                 row.v = 0f
                 row.wait = 0f
@@ -58,7 +60,7 @@ internal class RippleScroll {
         } else if (abs(to - scroll) >= 0.01f) {
             var delay = 0f
             var step = 0.042f
-            val changed = targetIndex != target
+            val changed = targetIndex != target || pageTurn
             rows.forEachIndexed { i, row ->
                 row.next = to
                 if (userScrolling || anchor + tops[i] + heights[i] + from <= 0f) {
