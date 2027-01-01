@@ -43,6 +43,7 @@ import com.tx24.spicyplayer.playback.SessionStickiness
 import com.tx24.spicyplayer.playback.PlayerDelays
 import com.tx24.spicyplayer.playback.SongDelays
 import com.tx24.spicyplayer.playback.bestSession
+import com.tx24.spicyplayer.playback.isOwnBridge
 import com.tx24.spicyplayer.playback.lookupRequest
 import com.tx24.spicyplayer.playback.lyricPositionMs
 import com.tx24.spicyplayer.playback.lyricsKey
@@ -137,7 +138,7 @@ internal object NowPlayingHolder {
     private val screenOffLookup = ScreenOffLookup()
     private var shown: WidgetLines? = null
 
-    private val sessionsListener = MediaSessionManager.OnActiveSessionsChangedListener { follow(it.orEmpty()) }
+    private val sessionsListener = MediaSessionManager.OnActiveSessionsChangedListener { refreshSessions() }
 
     private val controllerCallback = object : MediaController.Callback() {
         override fun onMetadataChanged(metadata: MediaMetadata?) = update()
@@ -521,7 +522,8 @@ internal object NowPlayingHolder {
         val playing = playback.state == PlaybackState.STATE_PLAYING
         val speed = LyricClock.playingSpeed(playing, playback.playbackSpeed)
         val relayed = session.playbackInfo?.playbackType == MediaController.PlaybackInfo.PLAYBACK_TYPE_REMOTE
-        val report = LyricClock.Report(playback.state, playing, playback.position, playback.lastPositionUpdateTime, speed, relayed)
+        val polled = context?.let { session.isOwnBridge(it.packageName) } == true
+        val report = LyricClock.Report(playback.state, playing, playback.position, playback.lastPositionUpdateTime, speed, relayed, polled)
         val fresh = clock.isFresh(report)
         if (newSong && !fresh) {
             // The report is the last song's: the new one starts from 0 until the player reports.

@@ -16,6 +16,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -258,7 +261,9 @@ fun CompactNowPlayingHeader(
                         }
                         .graphicsLayer { alpha = expandedTextAlpha() }
                         .width(expanded.artSizePx.toDp())
-                        .height(expanded.textHeightPx.toDp()),
+                        .height(expanded.textHeightPx.toDp())
+                        // The device line hangs below the names instead of squeezing them.
+                        .then(if (LocalPlayingOn.current.current?.headerAlpha != null) Modifier.wrapContentHeight(Alignment.Top, unbounded = true) else Modifier),
                     active = { visible() && boxAlpha() > 0f && expandedTextAlpha() > 0f },
                 )
             }
@@ -436,8 +441,23 @@ internal fun HeaderMetadata(
     ) {
         MarqueeLine(shown.title, titleStyle, Color.White.copy(alpha = 0.95f), titleWidthPx, active = active)
         ArtistsRow(shown.artists, shown.year, artistsStyle, Color.White.copy(alpha = 0.7f), artistsWidthPx, active)
+        // Lined up with the names, which keep room at their ends for the edge fade.
+        val density = LocalDensity.current
+        PlayingOnLine(
+            LocalPlayingOn.current.current?.takeIf { it.headerAlpha != null },
+            artistsStyle,
+            (artistsStyle.fontSize.value * PLAYING_ON_SCALE).coerceAtLeast(11f).sp,
+            Modifier.widthIn(max = with(density) { artistsWidthPx.toDp() }).padding(
+                start = if (centered) 0.dp else with(density) { HeaderMarquee.spanStartPaddingPx(artistsWidthPx).toDp() },
+                end = if (centered) 0.dp else with(density) { HeaderMarquee.spanEndPaddingPx(artistsWidthPx).toDp() },
+            ),
+            active,
+        )
     }
 }
+
+/** The device line's text against the artists'. */
+private const val PLAYING_ON_SCALE = 0.75f
 
 private data class ShownMetadata(val title: String, val artists: String, val year: YearLabel?)
 

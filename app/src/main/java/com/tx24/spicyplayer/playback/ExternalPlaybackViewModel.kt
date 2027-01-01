@@ -138,7 +138,7 @@ data class SourceChoice(
     val shown: Boolean,
     val canModelSync: Boolean = false,
 )
-private const val SPOTIFY_PACKAGE = "com.spotify.music"
+internal const val SPOTIFY_PACKAGE = "com.spotify.music"
 /** How long a skip may take before Spotify is taken to have refused it. */
 private const val SKIP_REFUSED_AFTER_MS = 2_500L
 /** How long after a track change a pause is taken for the player loading the song. */
@@ -746,9 +746,8 @@ class ExternalPlaybackViewModel(application: Application) : AndroidViewModel(app
         override fun onSessionDestroyed() = refresh()
     }
 
-    private val activeSessionsListener = MediaSessionManager.OnActiveSessionsChangedListener {
-        attachBestSession(it.orEmpty())
-    }
+    // The list it brings can be out of date by the time it's read, so the sessions are asked for again.
+    private val activeSessionsListener = MediaSessionManager.OnActiveSessionsChangedListener { refreshSessionSelection() }
 
     init {
         // The Spotify token that matching needs is fetched now, not by the first song.
@@ -2417,15 +2416,12 @@ class ExternalPlaybackViewModel(application: Application) : AndroidViewModel(app
         if (playback.position < 0L) return
         val playing = playback.state == PlaybackState.STATE_PLAYING
         val speed = LyricClock.playingSpeed(playing, playback.playbackSpeed)
-        val relayed = controller?.playbackInfo?.playbackType == MediaController.PlaybackInfo.PLAYBACK_TYPE_REMOTE
-        val report = LyricClock.Report(playback.state, playing, playback.position, playback.lastPositionUpdateTime, speed, relayed)
+        val report = reportFor(playback, playing, speed)
         // Spotify reports buffering at its end position about a second before the next song
         // starts. Stopping the clock there freezes a line that runs to the end halfway through,
         // so the clock carries on until the next song's report.
         val duration = mutableState.value.durationMs
-        if (!trackChanged && playback.state == PlaybackState.STATE_BUFFERING && clock.isPlaying &&
-            duration > 0L && playback.position >= duration - END_BUFFERING_MS
-        ) {
+        if (bufferingAtSongEnd(playback, trackChanged, duration)) {
             SyncTrace.add(SystemClock.elapsedRealtime(), "buffering at the end (pos=${playback.position} of $duration): clock runs on")
             endBufferingReport = report
             return
@@ -2433,7 +2429,7 @@ class ExternalPlaybackViewModel(application: Application) : AndroidViewModel(app
         // The end report skipped above is the last song's, not news for the next one.
         val fresh = clock.isFresh(report) && report != endBufferingReport
         val now = SystemClock.elapsedRealtime()
-        if (trackChanged && (report == endBufferingReport || (!fresh && now - lastReportAt > TRACK_REPORT_FRESH_MS))) {
+        if (trackChanged && newSongBeforeReport(report, fresh, now)) {
             // No report for the new song yet: the one we have is the previous song's position.
             // Seeding the clock from it jumps the new lyrics ahead and forces a scroll, so the
             // song starts from 0 until the player reports.
@@ -2450,21 +2446,52 @@ class ExternalPlaybackViewModel(application: Application) : AndroidViewModel(app
         val firstOfTrack = awaitingTrackReport && fresh
         if (firstOfTrack) awaitingTrackReport = false
         if (fresh) lastReportAt = now
-        val outcome = clock.onReport(report, now, snap = snap || resync || firstOfTrack)
+        val shouldSnap = snap || resync || firstOfTrack
+        val outcome = clock.onReport(report, now, snap = shouldSnap)
+        logSyncReport(playback, report, outcome, now, force, trackChanged, shouldSnap)
+        mutableState.value = mutableState.value.copy(clockDriftMs = outcome.driftMs)
+    }
+
+    /** The clock report for [playback], including whether it comes from a relayed session or our polled bridge. */
+    private fun reportFor(playback: PlaybackState, playing: Boolean, speed: Float): LyricClock.Report {
+        val relayed = controller?.playbackInfo?.playbackType == MediaController.PlaybackInfo.PLAYBACK_TYPE_REMOTE
+        val polled = controller?.isOwnBridge(getApplication<Application>().packageName) == true
+        return LyricClock.Report(playback.state, playing, playback.position, playback.lastPositionUpdateTime, speed, relayed, polled)
+    }
+
+    /** Whether [playback] is the buffering report Spotify sends at a song's end before the next song starts. */
+    private fun bufferingAtSongEnd(playback: PlaybackState, trackChanged: Boolean, duration: Long): Boolean =
+        !trackChanged && playback.state == PlaybackState.STATE_BUFFERING && clock.isPlaying &&
+            duration > 0L && playback.position >= duration - END_BUFFERING_MS
+
+    /** Whether the song changed before a report for the new song arrived. */
+    private fun newSongBeforeReport(report: LyricClock.Report, fresh: Boolean, now: Long): Boolean =
+        report == endBufferingReport || (!fresh && now - lastReportAt > TRACK_REPORT_FRESH_MS)
+
+    private fun logSyncReport(
+        playback: PlaybackState,
+        report: LyricClock.Report,
+        outcome: LyricClock.Outcome,
+        now: Long,
+        force: Boolean,
+        trackChanged: Boolean,
+        snap: Boolean,
+    ) {
         Log.d(
             SYNC_TAG,
             "report ${controller?.packageName} state=${playback.state} pos=${playback.position} " +
                 "age=${now - playback.lastPositionUpdateTime}ms speed=${playback.playbackSpeed} " +
-                "drift=${outcome.driftMs}ms applied=${outcome.appliedMs}ms bias=${outcome.biasMs}ms force=$force snap=${snap || resync || firstOfTrack} relayed=$relayed",
+                "drift=${outcome.driftMs}ms applied=${outcome.appliedMs}ms bias=${outcome.biasMs}ms force=$force snap=$snap " +
+                "relayed=${report.relayed} polled=${report.polled}",
         )
         SyncTrace.add(
             now,
             (if (trackChanged) "new song: " else "") +
                 "state=${playback.state} pos=${playback.position} age=${now - playback.lastPositionUpdateTime} " +
                 "speed=${playback.playbackSpeed} drift=${outcome.driftMs} moved=${outcome.appliedMs} bias=${outcome.biasMs}" +
-                (if (snap || resync || firstOfTrack) " snap" else "") + (if (relayed) " relayed" else ""),
+                (if (snap) " snap" else "") + (if (report.relayed) " relayed" else "") +
+                (if (report.polled) " polled" else ""),
         )
-        mutableState.value = mutableState.value.copy(clockDriftMs = outcome.driftMs)
     }
 
     fun currentPositionMs(): Long {

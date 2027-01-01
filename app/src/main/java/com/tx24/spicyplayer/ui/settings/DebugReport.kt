@@ -19,6 +19,8 @@ import com.tx24.spicyplayer.network.data.TrafficCounter
 import com.tx24.spicyplayer.playback.PlayerUiState
 import com.tx24.spicyplayer.playback.SyncTrace
 import com.tx24.spicyplayer.playback.TranslationTrace
+import com.tx24.spicyplayer.remote.RemoteLink
+import com.tx24.spicyplayer.remote.SpotifyRemote
 import com.tx24.spicyplayer.lyrics.LyricsState
 import com.tx24.spicyplayer.ui.components.SettingRow
 import com.tx24.spicyplayer.ui.components.SpicyButton
@@ -42,6 +44,9 @@ internal fun debugReport(context: Context, state: PlayerUiState): String {
         sessionLines(state).forEach { (label, value) ->
             appendLine("$label: $value" + if (label == "Player" && playerVersion != null) " $playerVersion" else "")
         }
+        // Only how it stands: the song is above, and a device's name is often a person's.
+        val connect = SpotifyRemote.get(context).state.value.link
+        if (connect != RemoteLink.NotSetUp) appendLine("Spotify Connect: ${connect.name}")
         appendLine("Delays: output ${state.lyricDelayMs.signed()} ms, ${state.playerLabel ?: "player"} ${state.playerDelayMs.signed()} ms, this song ${state.songDelayMs.signed()} ms")
         appendLine("Lyrics: ${songSummary(state)}")
         lyricsLines(state)?.forEach { (label, value) -> appendLine("$label: $value") }

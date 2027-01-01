@@ -106,6 +106,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import com.tx24.spicyplayer.ui.components.LargeText
 import com.tx24.spicyplayer.ui.components.LocalSettingsPeek
 import com.tx24.spicyplayer.ui.components.SettingsPeek
 import com.tx24.spicyplayer.ui.theme.SpicyRadii
@@ -132,6 +133,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -182,6 +186,7 @@ internal enum class SettingsPage(
     Device("Device"),
     FloatingLyrics("Floating lyrics", parent = Device),
     Advanced("Advanced"),
+    SpotifyRemote("Spotify on other devices", parent = Advanced),
     /** Opened from the About card. */
     Changelog("Changelog", searchable = false),
     ;
@@ -559,6 +564,7 @@ private fun PageContent(
         SettingsPage.Device -> DeviceContent(settings)
         SettingsPage.FloatingLyrics -> FloatingLyricsContent(settings)
         SettingsPage.Advanced -> AdvancedContent(state, viewModel, updater, settings)
+        SettingsPage.SpotifyRemote -> SpotifyRemoteContent(settings)
         SettingsPage.Changelog -> ChangelogContent(updater)
     }
 }
@@ -598,10 +604,10 @@ private fun Page(
             if (SpicyColors.brand != null) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     SpicyBrandLine()
-                    Text(title, style = SpicyType.Title.copy(fontSize = BrandTitleSize, lineHeight = 1.1.em, letterSpacing = (-0.025f).em))
+                    Text(title, Modifier.semantics { heading() }, style = SpicyType.Title.copy(fontSize = BrandTitleSize, lineHeight = 1.1.em, letterSpacing = (-0.025f).em))
                 }
             } else {
-                Text(title, Modifier.weight(1f), style = SpicyType.Title.copy(fontSize = 22.sp, fontWeight = FontWeight.SemiBold))
+                Text(title, Modifier.weight(1f).semantics { heading() }, style = SpicyType.Title.copy(fontSize = 22.sp, fontWeight = FontWeight.SemiBold))
             }
             Spacer(Modifier.size(SpicySpacing.S3))
             PeekButton()
@@ -648,7 +654,8 @@ private fun PageSkeleton(page: SettingsPage) {
         SettingsPage.Sources -> SettingsSkeleton(rows = 8, cards = true)
         SettingsPage.Device -> SettingsSkeleton(rows = 9)
         SettingsPage.FloatingLyrics -> SettingsSkeleton(rows = 8)
-        SettingsPage.Advanced -> SettingsSkeleton(rows = 10)
+        SettingsPage.Advanced -> SettingsSkeleton(rows = 11)
+        SettingsPage.SpotifyRemote -> SettingsSkeleton(rows = 5)
         SettingsPage.Changelog -> SettingsSkeleton(rows = 6, cards = true)
     }
 }
@@ -768,7 +775,7 @@ private fun HomeGroups(state: PlayerUiState, settings: AppSettings, updater: Upd
             ).joinToString(),
         ) { onOpen(SettingsPage.Device) }
         GroupDivider()
-        GroupRow(Icons.Rounded.Tune, SettingsPage.Advanced.title, "Updates, cache and diagnostics") { onOpen(SettingsPage.Advanced) }
+        GroupRow(Icons.Rounded.Tune, SettingsPage.Advanced.title, "Spotify Connect, cache and diagnostics") { onOpen(SettingsPage.Advanced) }
     }
     Spacer(Modifier.height(SpicySpacing.S6))
     AboutCard(state, updater, settings)
@@ -781,6 +788,8 @@ internal fun GroupRow(
     label: String,
     summary: String,
     trailing: ImageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+    /** For a row that folds something open under it: whether it's open, for screen readers. */
+    expanded: Boolean? = null,
     onClick: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -796,6 +805,7 @@ internal fun GroupRow(
             .background(background)
             .focusRing(RectangleShape)
             .clickable(interaction, indication = null, role = Role.Button, onClick = withHaptic(HapticFeedbackType.ContextClick, onClick))
+            .semantics { if (expanded != null) stateDescription = if (expanded) "Expanded" else "Collapsed" }
             .padding(horizontal = 14.dp, vertical = SpicySpacing.S3),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -803,7 +813,7 @@ internal fun GroupRow(
         Spacer(Modifier.size(SpicySpacing.S3))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(label, style = SpicyType.Body.copy(fontWeight = FontWeight.Medium))
-            Text(summary, style = SpicyType.Caption.copy(color = SpicyColors.TextSecondary), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(summary, style = SpicyType.Caption.copy(color = SpicyColors.TextSecondary), maxLines = if (LargeText) 3 else 1, overflow = TextOverflow.Ellipsis)
         }
         Icon(trailing, null, tint = SpicyColors.TextTertiary, modifier = Modifier.size(20.dp))
     }

@@ -18,11 +18,16 @@ import kotlin.math.abs
  * stray one (a seek or a new song) and is taken at once, and so is any report in a song's first
  * [SONG_START_MS], where players restart a song's start and the clock has nothing better to go on.
  *
- * Pause reports go through [ClockCorrection.reportBiasMs] first, which the vote can't replace:
- * some players count on from a stale pause position after resuming, so every report after it is
- * wrong by the same amount and would win any vote. Whether a player does is read off its own
- * resume: YouTube Music's first report after a resume is within ~40 ms of its pause report, while
- * Spotify and KDE Connect resume 0.07-3 s past theirs, and the bias is dropped.
+ * A polled report ([Report.polled], the app's own bridge to Spotify's servers) is stamped with
+ * the time of its request instead, so it is trusted like a local player's: drift is taken at
+ * once, and a pause snaps the clock to the reported position with no stale-pause bias.
+ *
+ * Pause reports from other players and relayed sessions go through [ClockCorrection.reportBiasMs]
+ * first, which the vote can't replace: some players count on from a stale pause position after
+ * resuming, so every report after it is wrong by the same amount and would win any vote. Whether
+ * a player does is read off its own resume: YouTube Music's first report after a resume is within
+ * ~40 ms of its pause report, while Spotify and KDE Connect resume 0.07-3 s past theirs, and the
+ * bias is dropped.
  *
  * Spotify's first report after a resume lands past its pause report, by about as long as its
  * audio kept playing after it reported the pause (its fade-out, ~0.3 s). That's where the audio
@@ -35,7 +40,9 @@ class LyricClock(nowMs: Long) {
 
     /**
      * A position report: the player's state, whether that state is playing, and its position when
-     * last updated. [relayed]: the session mirrors a player on another device.
+     * last updated. [relayed]: the session mirrors a player on another device. [polled]: the
+     * report comes from the app's own polled bridge (Spotify on another device), so it is trusted
+     * directly rather than voted on or second-guessed as a stale pause.
      */
     data class Report(
         val state: Int,
@@ -44,6 +51,7 @@ class LyricClock(nowMs: Long) {
         val updatedAtMs: Long,
         val speed: Float,
         val relayed: Boolean = false,
+        val polled: Boolean = false,
     )
 
     /** What one report did, for the log. [driftMs]: how far it was from the clock. [appliedMs]: how far the clock moved. */
@@ -77,7 +85,8 @@ class LyricClock(nowMs: Long) {
 
     /**
      * Takes a report. [snap] moves the clock to it outright (a new song's first report, or a resync
-     * on a player that can't seek); otherwise a playing report is a vote.
+     * on a player that can't seek); otherwise a playing relayed report is a vote, while local and
+     * polled reports are applied directly.
      */
     fun onReport(report: Report, nowMs: Long, snap: Boolean = false): Outcome {
         val fresh = isFresh(report)
@@ -92,7 +101,7 @@ class LyricClock(nowMs: Long) {
         // A resume that doesn't carry on from the stale pause report isn't counting on from it.
         if (resuming && abs(report.positionMs - stalePauseAtMs) >= RESUME_CARRIES_ON_MS) biasMs = 0L
         biasMs = when {
-            snap -> 0L
+            snap || report.polled -> 0L
             else -> ClockCorrection.reportBiasMs(
                 rawMs = raw,
                 predictedMs = predicted,
@@ -107,7 +116,7 @@ class LyricClock(nowMs: Long) {
         val adjustment = when {
             // A local pause report a little behind the clock arrives ~70 ms after the audio stopped
             // and names a spot ~30 ms short of it: where the clock stopped is nearer the audio.
-            pauseReport && !report.relayed && !snap && drift in -PAUSE_LAG_MAX_MS until 0L -> {
+            pauseReport && !report.relayed && !report.polled && !snap && drift in -PAUSE_LAG_MAX_MS until 0L -> {
                 votes.clear()
                 0L
             }
@@ -115,7 +124,7 @@ class LyricClock(nowMs: Long) {
                 votes.clear()
                 drift
             }
-            !report.relayed -> {
+            !report.relayed || report.polled -> {
                 votes.clear()
                 if (abs(drift) >= MIN_MOVE_MS) drift else 0L
             }

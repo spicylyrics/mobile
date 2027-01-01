@@ -148,6 +148,8 @@ class AppSettings(private val prefs: SharedPreferences) {
     /** Holds the moving backgrounds (Default, Legacy) still. */
     var staticBackground by boolean("staticBackground", false)
     var releaseYearPosition by enum("releaseYearPosition", ReleaseYearPosition.Off)
+    /** Where the lyrics screen names the device Spotify plays on, while that isn't this phone. */
+    var playingOn by enum("playingOn", PlayingOnPosition.OnTouch)
     var expandWithoutLyrics by boolean("expandWithoutLyrics", false)
     /** Landscape: the timeline sits under the cover, above the song, rather than with the controls on it. */
     var timelineOutsideCover by boolean("timelineOutsideCover", true)
@@ -435,6 +437,8 @@ enum class AmbientDelay(val label: String, val millis: Long) {
 
 /** Where the song's release year shows beside the artists, if at all. */
 enum class PanelSide { Left, Right }
+
+enum class PlayingOnPosition(val label: String) { OnTouch("On touch"), Always("Always"), Off("Off") }
 
 enum class ReleaseYearPosition(val label: String) { Off("Off"), Left("Left"), Right("Right") }
 

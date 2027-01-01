@@ -305,6 +305,7 @@ internal fun MoreOptions(summary: String, content: @Composable () -> Unit) {
             if (open) "Fewer options" else "More options",
             summary,
             trailing = if (open) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+            expanded = open,
         ) { open = !open }
     }
     AnimatedVisibility(
@@ -1729,6 +1730,7 @@ private fun providerNote(origin: LyricsOrigin, provider: String): String? = when
 
 @Composable
 internal fun AdvancedContent(state: PlayerUiState, viewModel: ExternalPlaybackViewModel, updater: UpdateViewModel, settings: AppSettings) {
+    SpotifyRemoteCard()
     SettingRow(
         label = "Clear All Caches for Current Song",
         description = "Remove all cached lyrics data for the currently playing track.",

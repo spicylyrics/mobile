@@ -161,6 +161,8 @@ import com.tx24.spicyplayer.ui.components.LocalBackdrop
 import com.tx24.spicyplayer.ui.nowplaying.SessionCustomAction
 import com.tx24.spicyplayer.ui.nowplaying.SlidingAlignment
 import com.tx24.spicyplayer.ui.theme.SpicyColors
+import com.tx24.spicyplayer.ui.nowplaying.LocalPlayingOn
+import com.tx24.spicyplayer.ui.nowplaying.PlayingOnLine
 import com.tx24.spicyplayer.ui.theme.SpicyMotion
 import com.tx24.spicyplayer.ui.theme.SpicySpacing
 import dev.chrisbanes.haze.HazeProgressive
@@ -1134,7 +1136,7 @@ private fun Timeline(controls: PlaybackControlsState, shown: () -> Float, modifi
 
 /** The controls' timeline on its own, for a dock that shows it while the controls are hidden. */
 @Composable
-internal fun DockTimeline(controls: PlaybackControlsState, modifier: Modifier = Modifier) = TimelineRow(controls, { 1f }, modifier)
+internal fun DockTimeline(controls: PlaybackControlsState, modifier: Modifier = Modifier) = TimelineRow(controls, { 1f }, modifier, showPlayingOn = false)
 
 /**
  * The landscape panel's timeline under the cover, between the cover and the song (`.Header >
@@ -1163,7 +1165,7 @@ fun PanelTimeline(controls: PlaybackControlsState, coverSizePx: Float, pageHeigh
 private class PanelTimes(val style: TextStyle, val barMargin: Dp, val barHeight: Dp, val barHeightDragging: Dp)
 
 @Composable
-private fun TimelineRow(controls: PlaybackControlsState, shown: () -> Float, modifier: Modifier, beside: PanelTimes? = null, showCredit: Boolean = true) {
+private fun TimelineRow(controls: PlaybackControlsState, shown: () -> Float, modifier: Modifier, beside: PanelTimes? = null, showCredit: Boolean = true, showPlayingOn: Boolean = true) {
     val current by rememberUpdatedState(controls)
     val haptics by rememberUpdatedState(LocalHapticFeedback.current)
     var dragFraction by remember { mutableStateOf<Float?>(null) }
@@ -1289,16 +1291,25 @@ private fun TimelineRow(controls: PlaybackControlsState, shown: () -> Float, mod
     if (beside == null) {
         Column(modifier.fillMaxWidth()) {
             Bar(Modifier.fillMaxWidth())
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            val shownCredit = controls.credit?.takeIf { showCredit }
+            val playingOn = LocalPlayingOn.current.current?.takeIf { showPlayingOn && it.headerAlpha == null }
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = if (shownCredit != null && playingOn != null) Alignment.Top else Alignment.CenterVertically,
+            ) {
                 Text(elapsedText, style = TimeStyle, maxLines = 1)
-                // The source sits between the two times, on their line.
-                controls.credit?.takeIf { showCredit }?.let { credit ->
-                    MiniCreditLine(
-                        credit,
-                        TimeStyle.copy(fontSize = 11.sp),
-                        SpicyPalette.Neutral.TextSecondary.copy(alpha = 0.8f),
-                        Modifier.weight(1f).padding(horizontal = 10.dp),
-                    )
+                // The source sits between the two times, on their line; the device the music plays on under it, or in its place.
+                Column(Modifier.weight(1f).padding(horizontal = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    shownCredit?.let { credit ->
+                        MiniCreditLine(
+                            credit,
+                            TimeStyle.copy(fontSize = 11.sp),
+                            SpicyPalette.Neutral.TextSecondary.copy(alpha = 0.8f),
+                            Modifier.fillMaxWidth(),
+                        )
+                    }
+                    PlayingOnLine(playingOn, TimeStyle, 11.sp, active = { shownUpdated() > 0.5f })
                 }
                 Text(formatClock(duration), style = TimeStyle, maxLines = 1)
             }

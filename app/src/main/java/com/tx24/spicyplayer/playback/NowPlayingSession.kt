@@ -13,6 +13,8 @@ import com.tx24.spicyplayer.network.data.RemoteLyricsQuality
 import com.tx24.spicyplayer.network.data.RemoteLyricsSelection
 import com.tx24.spicyplayer.network.data.TrackNameCleaner
 import com.tx24.spicyplayer.network.data.measuredQuality
+import com.tx24.spicyplayer.remote.Following
+import com.tx24.spicyplayer.remote.SpotifyRemote
 import java.security.MessageDigest
 
 /*
@@ -33,27 +35,55 @@ internal val IN_BETWEEN_STATES = setOf(
  * The session to follow among [sessions]: the one followed now ([currentToken]) while [stickiness]
  * keeps it, else a playing local player over a playing remote mirror, else the one followed now,
  * else a local player, else any. The caller resets [stickiness] when the pick changes.
+ *
+ * While Spotify's servers say what is on ([servers]), the app's own session has it, and Spotify's
+ * session is passed over where it's [outdatedSpotify].
  */
 internal fun bestSession(
     sessions: List<MediaController>,
     currentToken: MediaSession.Token?,
     stickiness: SessionStickiness,
     nowMs: Long,
+    servers: Following? = SpotifyRemote.following.value,
 ): MediaController? {
-    val current = sessions.firstOrNull { it.sessionToken == currentToken }
-    val kept = current?.takeIf {
-        val state = it.playbackState?.state
-        stickiness.keep(state == PlaybackState.STATE_PLAYING || state in IN_BETWEEN_STATES, nowMs)
+    val usable = if (servers == null) sessions else sessions.filterNot {
+        it.packageName == SPOTIFY_PACKAGE &&
+            outdatedSpotify(it.relayed, it.active, sameSong = it.metadata.sessionSpotifyId().let { id -> id != null && id == servers.trackId })
     }
-    return kept ?: sessions.firstOrNull {
+    val current = sessions.firstOrNull { it.sessionToken == currentToken }
+    // A song that just stopped on this phone keeps its grace: Spotify stops for a moment between songs.
+    val kept = current?.takeIf { (it in usable || !it.relayed) && stickiness.keep(it.active, nowMs) }
+    return kept ?: usable.firstOrNull {
         it.playbackState?.state == PlaybackState.STATE_PLAYING &&
             it.playbackInfo?.playbackType == MediaController.PlaybackInfo.PLAYBACK_TYPE_LOCAL
-    } ?: sessions.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
-        ?: current
-        ?: sessions.firstOrNull {
+    } ?: usable.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+        ?: current?.takeIf { it in usable }
+        ?: usable.firstOrNull {
             it.playbackInfo?.playbackType == MediaController.PlaybackInfo.PLAYBACK_TYPE_LOCAL
-        } ?: sessions.firstOrNull()
+        } ?: usable.firstOrNull()
 }
+
+/** Playing, or about to. */
+private val MediaController.active: Boolean
+    get() = playbackState?.state.let { it == PlaybackState.STATE_PLAYING || it in IN_BETWEEN_STATES }
+
+private val MediaController.relayed: Boolean
+    get() = playbackInfo?.playbackType == MediaController.PlaybackInfo.PLAYBACK_TYPE_REMOTE
+
+/** Whether a session with [packageName] of [relayed] is the app's own bridge for Spotify on another device. */
+internal fun isOwnBridge(packageName: String?, ownPackage: String, relayed: Boolean): Boolean =
+    relayed && packageName == ownPackage
+
+/** Whether this session is the app's own mirror of Spotify playing on another device. */
+internal fun MediaController.isOwnBridge(ownPackage: String): Boolean =
+    isOwnBridge(packageName, ownPackage, relayed)
+
+/**
+ * Whether the Spotify app's session says less than Spotify's servers do. It stops following other
+ * devices after a while and is left on an old song, so it only counts for music on this phone: while
+ * that plays, or is paused on the song the servers have too.
+ */
+internal fun outdatedSpotify(relayed: Boolean, active: Boolean, sameSong: Boolean): Boolean = relayed || (!active && !sameSong)
 
 /** What lyrics are keyed on: title + artist only, because players fill metadata in across several updates. */
 internal fun MediaMetadata?.lyricsKey(): String? = this?.let {

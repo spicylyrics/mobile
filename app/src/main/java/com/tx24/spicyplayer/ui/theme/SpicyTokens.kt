@@ -48,6 +48,9 @@ class SpicyPalette(
     /** The plate's ramp and mark; null for the plain glass. */
     val brand: SpicyBrand? = null,
 ) {
+    /** A row's description: [TextSecondary] at 85% of its strength. */
+    val TextDescription = TextSecondary.copy(alpha = TextSecondary.alpha * 0.85f)
+
     /** `--color-bg-elevated`, `--color-bg-overlay`. */
     val BgElevated = Color(28, 28, 32).copy(alpha = 0.88f)
     val BgOverlay = Color.Black.copy(alpha = 0.35f)

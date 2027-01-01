@@ -38,6 +38,11 @@ android {
         buildConfigField("String", "UMAMI_WEBSITE_ID", "\"$umamiSite\"")
         // Only release builds send; see the build types.
         buildConfigField("boolean", "USAGE_STATS", "false")
+        val spotifyClientId = localEnv("SPOTIFY_CLIENT_ID")
+        require(spotifyClientId.isBlank() || Regex("[0-9a-f]{32}").matches(spotifyClientId)) {
+            "SPOTIFY_CLIENT_ID must be the 32-character client ID, not the secret's line or a URL"
+        }
+        buildConfigField("String", "SPOTIFY_CLIENT_ID", "\"$spotifyClientId\"")
     }
 
     buildTypes {
@@ -86,10 +91,15 @@ android {
     // Android logging/clock calls are no-ops in JVM tests, so provider code runs there unchanged.
     testOptions {
         unitTests.isReturnDefaultValues = true
+        // For the tests that draw screens (Robolectric).
+        unitTests.isIncludeAndroidResources = true
         // PublicDocsTest reads these, so an edit to them must rerun the tests.
         unitTests.all {
             it.inputs.files(rootProject.file("CLAUDE.md"), rootProject.fileTree("docs"))
                 .withPropertyName("publicDocs")
+            it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
+            it.systemProperty("screens", layout.buildDirectory.dir("outputs/screens").get().asFile.path)
+            it.maxHeapSize = "2g"
         }
     }
 
@@ -137,6 +147,10 @@ dependencies {
     // On-device translation with Gemini Nano, where the phone has it (AICore, Android 8+).
     implementation("com.google.mlkit:genai-prompt:1.0.0-beta4")
     debugImplementation("androidx.compose.ui:ui-tooling")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
     testImplementation("junit:junit:4.13.2")
     testImplementation("net.sf.kxml:kxml2:2.3.0")
+    testImplementation("org.robolectric:robolectric:4.18.1")
+    testImplementation(platform("androidx.compose:compose-bom:2026.09.00"))
+    testImplementation("androidx.compose.ui:ui-test-junit4")
 }

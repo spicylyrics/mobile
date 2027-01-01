@@ -11,4 +11,5 @@
     <string name="update_channel">Updates</string>
     <string name="update_ready_title">Update downloaded</string>
     <string name="update_ready_text">Tap to install it</string>
+    <string name="spotify" translatable="false">Spotify</string>
 </resources>

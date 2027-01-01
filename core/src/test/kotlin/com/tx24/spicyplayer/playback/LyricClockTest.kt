@@ -22,6 +22,16 @@ class LyricClockTest {
     private fun LyricClock.local(atMs: Long, positionMs: Long, state: Int = playing) =
         onReport(LyricClock.Report(state, state == playing, positionMs, atMs, 1f), atMs)
 
+    /** A report from the app's own bridge, polled from Spotify's servers. */
+    private fun LyricClock.polled(atMs: Long, positionMs: Long, state: Int = playing) =
+        onReport(
+            LyricClock.Report(
+                state, state == playing, positionMs, atMs,
+                if (state == playing) 1f else 0f, relayed = true, polled = true,
+            ),
+            atMs,
+        )
+
     private fun assertNear(expected: Long, actual: Long, slack: Long = 5L) =
         assertTrue("expected ~$expected, was $actual", abs(expected - actual) <= slack)
 
@@ -188,6 +198,48 @@ class LyricClockTest {
     @Test fun snapTakesTheReportOutright() {
         val clock = clockAt(10_000L)
         assertEquals(400L, clock.onReport(LyricClock.Report(playing, true, 10_500L, 100L, 1f), 100L, snap = true).appliedMs)
+    }
+
+    @Test fun aPolledPlayingReportIsTakenAtOnce() {
+        val clock = clockAt(10_000L)
+        // One poll 444 ms behind: a relayed player's lone report would only be a vote.
+        val moved = clock.polled(2_000L, 11_556L)
+        assertEquals(-444L, moved.appliedMs)
+        assertEquals(0L, moved.biasMs)
+        assertNear(11_556L, clock.positionAt(2_000L))
+        // Under a frame is left alone, as with a local player.
+        assertEquals(0L, clock.polled(3_000L, 12_566L).appliedMs)
+        assertNear(12_556L, clock.positionAt(3_000L))
+    }
+
+    @Test fun aPolledPauseSnapsToTheReportedPositionWithNoBias() {
+        val clock = clockAt(195_000L)
+        // Behind the clock as a late pause report is, but the polled position is the true one:
+        // no stale-sample bias and no waiting for a vote.
+        val pause = clock.polled(1_227L, 195_123L, paused)
+        assertEquals(-1_104L, pause.appliedMs)
+        assertEquals(0L, pause.biasMs)
+        assertNear(195_123L, clock.positionAt(5_000L))
+    }
+
+    @Test fun aPolledResumeIsTakenAtOnce() {
+        val clock = clockAt(30_000L)
+        clock.polled(1_000L, 31_000L, paused)
+        // 200 ms ahead of the paused clock: a relayed resume would wait for a second vote.
+        val resume = clock.polled(3_000L, 31_200L)
+        assertEquals(200L, resume.appliedMs)
+        assertEquals(0L, resume.biasMs)
+        assertNear(31_200L, clock.positionAt(3_000L))
+        assertNear(32_200L, clock.positionAt(4_000L))
+    }
+
+    @Test fun aPolledReportDropsALocalStalePauseBias() {
+        val clock = clockAt(13_000L)
+        assertEquals(757L, clock.local(649L, 12_892L, paused).biasMs)
+        val report = clock.polled(2_000L, 14_000L)
+        assertEquals(0L, report.biasMs)
+        assertEquals(351L, report.appliedMs)
+        assertNear(14_000L, clock.positionAt(2_000L))
     }
 
     @Test fun playingAtSpeedZeroCountsAsNormalSpeed() {

@@ -48,7 +48,15 @@
             android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:supportsPictureInPicture="true"
-            android:exported="true" />
+            android:exported="true">
+            <!-- Spotify's sign-in page, in the browser, leads back here. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="spicylyrics" android:host="callback" />
+            </intent-filter>
+        </activity>
 
         <!--
             The launcher icons, one enabled at a time (Settings → Theme → App icon). The default

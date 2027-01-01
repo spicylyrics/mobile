@@ -28,6 +28,10 @@ Kuromoji (Apache-2.0), OkHttp and Retrofit (Apache-2.0), Gson (Apache-2.0), Coil
 | [Vazirmatn](https://github.com/rastikerdar/vazirmatn), Copyright 2015 The Vazirmatn Project Authors | SIL Open Font License 1.1 |
 | [Noto Sans Georgian](https://github.com/notofonts/georgian), Copyright 2022 The Noto Project Authors | SIL Open Font License 1.1 |
 
+## Trademarks
+
+The Spotify name and logo belong to Spotify AB. The logo is shown unaltered on the page that connects to Spotify, and its icon mark on the device line, under Spotify's [design guidelines](https://developer.spotify.com/documentation/design). They are not covered by this app's license.
+
 ## MIT License
 
 The MIT-licensed projects above are used under these terms:
